@@ -154,14 +154,25 @@ export default function PickupDeliveryBoard({
 
   // Restore the saved filter after mount (localStorage is client-only, so we
   // can't seed initial state without risking a hydration mismatch).
+  // Storage access throws where it is blocked (site data off, some private
+  // modes, sandboxed frames); the board then starts on "Everyone" and simply
+  // doesn't remember the choice.
   useEffect(() => {
-    const saved = window.localStorage.getItem("pdBoardEnteredBy");
-    if (saved) setEnteredBy(saved);
+    try {
+      const saved = window.localStorage.getItem("pdBoardEnteredBy");
+      if (saved) setEnteredBy(saved);
+    } catch {
+      // storage unavailable — keep the default
+    }
   }, []);
 
   function chooseEnteredBy(value: string) {
     setEnteredBy(value);
-    window.localStorage.setItem("pdBoardEnteredBy", value);
+    try {
+      window.localStorage.setItem("pdBoardEnteredBy", value);
+    } catch {
+      // storage unavailable — the choice lasts for this visit only
+    }
   }
 
   // Every distinct person who has entered a pickup or delivery, for the filter.
