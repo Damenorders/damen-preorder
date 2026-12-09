@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   clients,
@@ -127,12 +127,35 @@ export type SubmissionSort = "delivery" | "submitted";
  * date first, newest submission within the same day; "submitted" orders by
  * order date, newest first. Everyone (reps included) sees all orders in the
  * module; reps can only edit/delete their own (enforced in the page + actions).
+ * Shipped orders are always listed by delivery date, earliest first, whichever
+ * sort is chosen.
+ *
+ * `clientSearch` narrows to clients whose name contains the text (any case)
+ * and lists their orders as one list across every status, newest date first:
+ * newest delivery date for "delivery", newest order date for "submitted".
  */
 export async function getSubmissions(
   user: User,
   department: Department,
   sortBy: SubmissionSort = "delivery",
+  clientSearch?: string,
 ): Promise<SubmissionView[]> {
+  const search = clientSearch?.trim() ?? "";
+  if (search !== "") {
+    const pattern = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
+    const searchRows = await db.query.orders.findMany({
+      where: and(
+        eq(orders.department, department),
+        ilike(orders.clientName, pattern),
+      ),
+      orderBy:
+        sortBy === "submitted"
+          ? [desc(orders.createdAt)]
+          : [desc(orders.deliveryDate), desc(orders.createdAt)],
+    });
+    return withLines(searchRows, department);
+  }
+
   const where = eq(orders.department, department);
 
   // Finished orders always sink to the bottom, regardless of the chosen sort:
@@ -156,15 +179,19 @@ export async function getSubmissions(
       : department === "other"
         ? otherStatusRank
         : null;
+  // Shipped orders read earliest delivery date first even under "By order
+  // date". Null for every other status, so it never reorders them; each
+  // status group is all-Shipped or has no Shipped orders at all.
+  const shippedByDelivery = sql`case when ${orders.submissionStatus}::text = 'shipped' then ${orders.deliveryDate} end`;
   const orderRows = await db.query.orders.findMany({
     where,
     orderBy:
       statusRank
         ? sortBy === "submitted"
-          ? [statusRank, desc(orders.createdAt)]
+          ? [statusRank, shippedByDelivery, desc(orders.createdAt)]
           : [statusRank, orders.deliveryDate, desc(orders.createdAt)]
         : sortBy === "submitted"
-        ? [shippedLast, desc(orders.createdAt)]
+        ? [shippedLast, shippedByDelivery, desc(orders.createdAt)]
         : [
             shippedLast,
             orders.deliveryDate,
@@ -172,6 +199,14 @@ export async function getSubmissions(
             desc(orders.createdAt),
           ],
   });
+  return withLines(orderRows, department);
+}
+
+// Attach each order's lines, keeping the orders in the order given.
+async function withLines(
+  orderRows: Order[],
+  department: Department,
+): Promise<SubmissionView[]> {
   if (orderRows.length === 0) return [];
 
   const lineRows = await db.query.orderLines.findMany({

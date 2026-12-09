@@ -7,6 +7,7 @@ import PageShell from "@/components/PageShell";
 import SubmissionCard from "@/components/SubmissionCard";
 import LiveRefresh from "@/components/LiveRefresh";
 import SortPills from "@/components/SortPills";
+import ClientSearch from "@/components/ClientSearch";
 import CopyReadyOrdersButton from "@/components/CopyReadyOrdersButton";
 import { buildReadyOrdersText } from "@/lib/ready-orders-text";
 
@@ -26,14 +27,19 @@ export default async function SubmissionsPage({
   const sp = await searchParams;
   const editMode = sp.mode === "edit";
   const sortBy = sp.sortBy === "submitted" ? ("submitted" as const) : ("delivery" as const);
+  const clientSearch = typeof sp.client === "string" ? sp.client.trim() : "";
   const user = await requireRole("rep", "buyer", "scheduling", "butcher", "owner");
-  const submissions = await getSubmissions(user, department, sortBy);
+  const submissions = await getSubmissions(user, department, sortBy, clientSearch);
 
   // Meat only: let the butcher (and managers) copy all Ready orders as one
   // WhatsApp-ready message for the dispatch group.
   const readyOrders = submissions.filter((s) => s.submissionStatus === "ready");
+  // Hidden during a client search: it would copy only that client's orders.
   const showCopyReady =
-    department === "meat" && user.role !== "rep" && readyOrders.length > 0;
+    department === "meat" &&
+    user.role !== "rep" &&
+    !clientSearch &&
+    readyOrders.length > 0;
   const readyOrdersText = showCopyReady
     ? buildReadyOrdersText(
         readyOrders.map((s) => ({
@@ -53,6 +59,7 @@ export default async function SubmissionsPage({
     const p = new URLSearchParams();
     if (editMode) p.set("mode", "edit");
     if (value === "submitted") p.set("sortBy", "submitted");
+    if (clientSearch) p.set("client", clientSearch);
     const qs = p.toString();
     return `/orders/${department}/submissions${qs ? `?${qs}` : ""}`;
   };
@@ -80,7 +87,7 @@ export default async function SubmissionsPage({
           />
         </div>
       )}
-      <div className="mb-4">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <SortPills
           value={sortBy}
           options={[
@@ -88,8 +95,13 @@ export default async function SubmissionsPage({
             { value: "submitted", label: "By order date", href: sortHref("submitted") },
           ]}
         />
+        <ClientSearch />
       </div>
-      {submissions.length === 0 ? (
+      {submissions.length === 0 && clientSearch ? (
+        <div className="rounded-2xl border border-dashed border-neutral-300 px-4 py-10 text-center">
+          <p className="text-neutral-500">No orders for a client matching “{clientSearch}”.</p>
+        </div>
+      ) : submissions.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-neutral-300 px-4 py-10 text-center">
           <p className="text-neutral-500">No submissions yet.</p>
           <Link
