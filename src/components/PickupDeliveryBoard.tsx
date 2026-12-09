@@ -1,9 +1,9 @@
 "use client";
 
 // Pickups & Deliveries — active work up top, one card per date (closest date
-// first) with that day's pending pickups then pending deliveries. Once a pickup
-// is picked up (or a delivery delivered) it moves to the "Picked up /
-// Delivered" box at the very bottom, so new days always stay at the top.
+// first) with that day's pickups then deliveries. A day stays up top, done
+// rows struck through, until every pickup and delivery on it is done; then the
+// whole day moves to the "Picked up / Delivered" box, newest day first.
 // Printing is pickups-only.
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -202,39 +202,27 @@ export default function PickupDeliveryBoard({
     return () => window.clearInterval(interval);
   }, [router]);
 
-  const activePickups = useMemo(
-    () => filteredPickups.filter((p) => p.status === "pending"),
-    [filteredPickups],
-  );
-  const activeDeliveries = useMemo(
-    () => filteredDeliveries.filter((d) => d.status === "pending"),
-    [filteredDeliveries],
-  );
-  const donePickups = useMemo(
-    () => filteredPickups.filter((p) => p.status === "picked_up"),
-    [filteredPickups],
-  );
-  const doneDeliveries = useMemo(
-    () => filteredDeliveries.filter((d) => d.status === "delivered"),
-    [filteredDeliveries],
-  );
-
-  const activeDates = useMemo(
-    () =>
-      uniqueSortedDates(
-        activePickups.map((p) => p.pickupDate),
-        activeDeliveries.map((d) => d.deliveryDate),
-      ),
-    [activePickups, activeDeliveries],
-  );
-  const doneDates = useMemo(
-    () =>
-      uniqueSortedDates(
-        donePickups.map((p) => p.pickupDate),
-        doneDeliveries.map((d) => d.deliveryDate),
-      ),
-    [donePickups, doneDeliveries],
-  );
+  // A day moves down as a whole: it stays in the active list (done rows shown
+  // struck through on its card) until none of its pickups or deliveries is
+  // still pending. Active days run closest date first; finished days run
+  // newest first, so yesterday sits right under the divider.
+  const { activeDates, doneDates } = useMemo(() => {
+    const pendingDates = new Set<string>();
+    filteredPickups.forEach(
+      (p) => p.status === "pending" && pendingDates.add(p.pickupDate),
+    );
+    filteredDeliveries.forEach(
+      (d) => d.status === "pending" && pendingDates.add(d.deliveryDate),
+    );
+    const all = uniqueSortedDates(
+      filteredPickups.map((p) => p.pickupDate),
+      filteredDeliveries.map((d) => d.deliveryDate),
+    );
+    return {
+      activeDates: all.filter((d) => pendingDates.has(d)),
+      doneDates: all.filter((d) => !pendingDates.has(d)).reverse(),
+    };
+  }, [filteredPickups, filteredDeliveries]);
 
   async function run(key: string, fn: () => Promise<unknown>) {
     setBusyKey(key);
@@ -600,8 +588,8 @@ export default function PickupDeliveryBoard({
       {activeDates.map((date) =>
         renderDayCard(
           date,
-          activePickups.filter((p) => p.pickupDate === date),
-          activeDeliveries.filter((d) => d.deliveryDate === date),
+          filteredPickups.filter((p) => p.pickupDate === date),
+          filteredDeliveries.filter((d) => d.deliveryDate === date),
           false,
         ),
       )}
@@ -617,8 +605,8 @@ export default function PickupDeliveryBoard({
           {doneDates.map((date) =>
             renderDayCard(
               date,
-              donePickups.filter((p) => p.pickupDate === date),
-              doneDeliveries.filter((d) => d.deliveryDate === date),
+              filteredPickups.filter((p) => p.pickupDate === date),
+              filteredDeliveries.filter((d) => d.deliveryDate === date),
               true,
             ),
           )}
