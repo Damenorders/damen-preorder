@@ -95,6 +95,8 @@ test("toggling consignment updates the row and writes a consignment audit", () =
   assert.equal(plan.deleteIds.length, 0);
   assert.equal(plan.updates.length, 1);
   assert.equal(plan.updates[0].consignment, true);
+  // Not a recount: the counted date must stay.
+  assert.equal(plan.updates[0].countChanged, false);
   assert.deepEqual(plan.audits.map((a) => a.action), ["consignment"]);
 });
 
@@ -209,6 +211,7 @@ test("a weight change is saved and logged like a count change", () => {
   assert.ok(r.ok);
   const plan = planOdooSync(existing, "floor", (r as { desired: OdooDesired[] }).desired, (r as { locations: Set<string> }).locations);
   assert.equal(plan.updates[0].weightKg, 12.25);
+  assert.equal(plan.updates[0].countChanged, true);
   assert.equal(plan.audits[0].action, "qty");
   assert.equal(plan.audits[0].prevWeightKg, 10);
 });

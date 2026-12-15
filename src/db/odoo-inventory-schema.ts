@@ -85,6 +85,11 @@ export const odooPlacements = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    // When this line was counted (drizzle/0039): set on entry and when boxes,
+    // units or weight change; kept through moves and consignment changes.
+    countedAt: timestamp("counted_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (t) => [
     unique("odoo_placements_unique").on(t.unit, t.location, t.itemKey),

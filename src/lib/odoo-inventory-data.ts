@@ -131,6 +131,8 @@ export interface OdooExportRow {
   /** "Yes", "No" (typed, not in the list) or "No longer in list". */
   inOdoo: string;
   countedBy: string;
+  /** When the line was counted (date shown in the export). */
+  countedAt: Date;
   updatedAt: Date;
 }
 
@@ -148,6 +150,7 @@ export async function getOdooExportRows(unit?: OdooWarehouseUnit): Promise<OdooE
       weightKg: odooPlacements.weightKg,
       consignment: odooPlacements.consignment,
       updatedAt: odooPlacements.updatedAt,
+      countedAt: odooPlacements.countedAt,
       catalogDescription: odooItems.description,
       catalogActive: odooItems.active,
       userName: users.name,
@@ -173,6 +176,7 @@ export async function getOdooExportRows(unit?: OdooWarehouseUnit): Promise<OdooE
       consignment: r.consignment,
       inOdoo: !r.sku ? "No" : r.catalogActive ? "Yes" : "No longer in list",
       countedBy: r.userName ?? "",
+      countedAt: r.countedAt,
       updatedAt: r.updatedAt,
     },
   }));

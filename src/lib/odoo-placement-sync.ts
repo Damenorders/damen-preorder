@@ -100,6 +100,8 @@ export interface OdooSyncPlan {
     weightKg: number | null;
     description: string;
     consignment: boolean;
+    /** Boxes, units or weight changed: a recount, which moves the counted date. */
+    countChanged: boolean;
   }[];
   deleteIds: string[];
   audits: OdooAuditDraft[];
@@ -295,6 +297,7 @@ export function planOdooSync(
         weightKg: d.weightKg,
         description: d.description,
         consignment: d.consignment,
+        countChanged,
       });
     }
     if (countChanged) {

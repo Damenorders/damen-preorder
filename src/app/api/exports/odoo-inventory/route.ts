@@ -37,6 +37,7 @@ export async function GET(request: Request) {
       "Consignment",
       "In Odoo",
       "Counted by",
+      "Counted on",
       "Last updated",
     ],
     rows: rows.map((r) => [
@@ -52,9 +53,10 @@ export async function GET(request: Request) {
       r.consignment ? "True" : "False",
       r.inOdoo,
       r.countedBy,
+      formatDate(r.countedAt),
       formatDateTime(r.updatedAt),
     ]),
-    columnWidths: [12, 14, 16, 52, 8, 8, 10, 10, 13, 17, 18, 22],
+    columnWidths: [12, 14, 16, 52, 8, 8, 10, 10, 13, 17, 18, 14, 22],
   });
 
   const stamp = formatDate(new Date()).replace(/[^a-zA-Z0-9]+/g, "-");

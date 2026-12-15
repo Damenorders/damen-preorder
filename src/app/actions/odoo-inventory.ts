@@ -17,7 +17,7 @@
 // refused here.
 
 import { revalidatePath } from "next/cache";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   odooAudit,
@@ -148,9 +148,14 @@ async function applyOdooSync(
   scope: "rack" | "floor",
   desired: OdooDesired[],
   scopeLocations: Set<string>,
+  // Set for a move: the counted date of each product (by item key) as it was
+  // where it came from. A move is not a recount, so a product arriving keeps
+  // that date and no line's date changes.
+  moveCountedAt?: Map<string, Date>,
 ): Promise<OdooUnitAuditDraft[]> {
   const existing = await tx.select().from(odooPlacements).where(eq(odooPlacements.unit, unit));
   const plan = planOdooSync(existing, scope, desired, scopeLocations);
+  const now = new Date();
 
   for (const d of plan.inserts) {
     await tx.insert(odooPlacements).values({
@@ -169,6 +174,7 @@ async function applyOdooSync(
       weightKg: d.weightKg,
       consignment: d.consignment,
       updatedBy: user.id,
+      countedAt: moveCountedAt ? (moveCountedAt.get(d.itemKey) ?? now) : now,
     });
   }
   for (const u of plan.updates) {
@@ -182,7 +188,9 @@ async function applyOdooSync(
         description: u.description,
         consignment: u.consignment,
         updatedBy: user.id,
-        updatedAt: new Date(),
+        updatedAt: now,
+        // Only a recount outside a move moves the counted date.
+        ...(u.countChanged && !moveCountedAt ? { countedAt: now } : {}),
       })
       .where(eq(odooPlacements.id, u.id));
   }
@@ -262,9 +270,26 @@ export async function writeOdooMove(
   };
   try {
     await db.transaction(async (tx) => {
+      // Counted dates before the move, read from both ends: a product arriving
+      // at the target came from the source, and on a swap the other way too.
+      const datesAt = async (unit: OdooWarehouseUnit, locations: Set<string>) => {
+        const map = new Map<string, Date>();
+        if (!locations.size) return map;
+        const rows = await tx
+          .select({ itemKey: odooPlacements.itemKey, countedAt: odooPlacements.countedAt })
+          .from(odooPlacements)
+          .where(and(eq(odooPlacements.unit, unit), inArray(odooPlacements.location, [...locations])));
+        for (const r of rows) {
+          const seen = map.get(r.itemKey);
+          if (!seen || r.countedAt > seen) map.set(r.itemKey, r.countedAt);
+        }
+        return map;
+      };
+      const fromSource = await datesAt(s.unit, s.locations);
+      const fromTarget = await datesAt(t.unit, t.locations);
       const audits = [
-        ...(await applyOdooSync(tx, user, t.unit, t.scope, t.desired, t.locations)),
-        ...(await applyOdooSync(tx, user, s.unit, s.scope, s.desired, s.locations)),
+        ...(await applyOdooSync(tx, user, t.unit, t.scope, t.desired, t.locations, new Map([...fromTarget, ...fromSource]))),
+        ...(await applyOdooSync(tx, user, s.unit, s.scope, s.desired, s.locations, new Map([...fromSource, ...fromTarget]))),
       ];
       await insertAudits(tx, user, pairMoves(audits, label));
     });
