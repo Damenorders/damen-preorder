@@ -227,13 +227,20 @@
     '15-C-3','15-C-4','15-C-5','15-C-6','15-C-7','15-C-8','15-C-9','15-C-10','15-C-11','15-C-12','15-C-13','15-C-14',
     '15-C-15','15-C-16','15-C-17','15-C-18','15-D-3','15-D-4','15-D-5','15-D-6','15-D-7','15-D-8','15-D-9','15-D-10',
     '15-D-13','15-D-14','16-A-1','16-A-2','16-B-1','16-B-2',
-    '16-C-1','16-C-2','17-A-3','17-A-4','17-A-5','17-A-6','17-A-7','17-A-8','17-A-9','17-A-10','17-A-11','17-A-12',
-    '17-A-13','17-A-17','17-A-18','17-A-19','17-B-3','17-B-4','17-B-5','17-B-6','17-B-7','17-B-8','17-B-9','17-B-10',
-    '17-B-11','17-B-12','17-B-13','17-B-17','17-B-18','17-B-19','17-C-1','17-C-2','17-C-5','17-C-6',
-    '17-C-7','17-C-8','17-C-9','17-C-10','17-C-11','17-C-12','17-C-13','17-C-14','17-C-15','17-C-16','17-C-17','17-C-18',
-    '17-C-19','17-D-9','17-D-10','17-D-11','17-D-12','17-D-13','17-D-17','17-D-18',
-    '17-D-19',
-    '17-E-9','17-E-10','17-E-11','17-E-12'
+    '16-C-1','16-C-2',
+    // Rack #17 (user, 2026-12-15), nine bays left to right — see COLUMN_GROUPS[17]:
+    // bay 1 (1-2) level C only; bay 2 (3-4) A-D; bays 3-6 (5-12) A-E; bay 7 (13) A-E;
+    // bay 8 (14-16) level C only; bay 9 (17-19) A-E.
+    '17-A-3','17-A-4','17-A-5','17-A-6','17-A-7','17-A-8','17-A-9','17-A-10','17-A-11','17-A-12','17-A-13',
+    '17-A-17','17-A-18','17-A-19',
+    '17-B-3','17-B-4','17-B-5','17-B-6','17-B-7','17-B-8','17-B-9','17-B-10','17-B-11','17-B-12','17-B-13',
+    '17-B-17','17-B-18','17-B-19',
+    '17-C-1','17-C-2','17-C-3','17-C-4','17-C-5','17-C-6','17-C-7','17-C-8','17-C-9','17-C-10','17-C-11','17-C-12',
+    '17-C-13','17-C-14','17-C-15','17-C-16','17-C-17','17-C-18','17-C-19',
+    '17-D-3','17-D-4','17-D-5','17-D-6','17-D-7','17-D-8','17-D-9','17-D-10','17-D-11','17-D-12','17-D-13',
+    '17-D-17','17-D-18','17-D-19',
+    '17-E-5','17-E-6','17-E-7','17-E-8','17-E-9','17-E-10','17-E-11','17-E-12','17-E-13',
+    '17-E-17','17-E-18','17-E-19'
   ];
 
   // Freezer floor plan, from the hand-drawn sketch: Rack #33 alone, Floor 3 aisle,
@@ -343,6 +350,8 @@
   // position groups, one array per column (between uprights). Rack #60's 7/8 column
   // holds a third pallet (9).
   const COLUMN_GROUPS = {
+    // Rack #17: bays of 2, 2, 2, 2, 2, 2, 1, 3, 3 pallets, left to right.
+    17: [[1, 2], [3, 4], [5, 6], [7, 8], [9, 10], [11, 12], [13], [14, 15, 16], [17, 18, 19]],
     // Rack #51 reads right-to-left: positions shown 4, 3, 2, 1.
     51: [[4, 3], [2, 1]],
     60: [[1, 2], [3, 4], [5, 6], [7, 8, 9]],
@@ -2093,12 +2102,7 @@
       if (fullyReversed) colOrder.reverse();
       colOrder.forEach((c, idx) => {
         if (idx > 0) {
-          const prevGroup = columnGroups[colOrder[idx - 1]];
-          const prevEnd = prevGroup[prevGroup.length - 1];
-          // Rack #17: positions 14-16 are a gap on levels A, B, D — don't show the post
-          // that would otherwise sit right after position 14.
-          const skipUpright = row.id === 17 && (level === 'A' || level === 'B' || level === 'D') && prevEnd === 14;
-          if (!skipUpright) colsHtml += '<div class="orl-upright"></div>';
+          colsHtml += '<div class="orl-upright"></div>';
         }
         const colPositions = columnGroups[c].slice();
         // Rack #41: positions run right-to-left within each column (1 on the right, 2 on
@@ -2172,12 +2176,6 @@
               ${badge}
               <div class="orl-slotcode">${p}</div>
             </div>`;
-          // Rack #17 has a physical support post right after position 13 on levels A and B,
-          // even though it falls in the middle of a paired column — render it so the post
-          // touches pallet 13 on its right side.
-          if (row.id === 17 && (level === 'A' || level === 'B' || level === 'D') && p === 13) {
-            colsHtml += '<div class="orl-upright"></div>';
-          }
         }
       });
       colsHtml += '<div class="orl-endpost"></div>';
