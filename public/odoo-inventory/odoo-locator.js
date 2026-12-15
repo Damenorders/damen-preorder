@@ -154,7 +154,7 @@
 
   // Some racks store more than one pallet per column position, one behind the other.
   // Maps rackId -> depth count (2 = front/rear, 3 = front/middle/rear). Absent = single-depth.
-  const RACK_DEPTH = { 30: 2, 33: 2, 101: 2, 102: 2, 104: 2, 105: 2, 106: 2 }; // Freezer #30/#33 and New Freezer #101/#102/#104/#105/#106 are double-deep (front/rear)
+  const RACK_DEPTH = { 14: 2, 30: 2, 33: 2, 101: 2, 102: 2, 104: 2, 105: 2, 106: 2 }; // Dry #14, Freezer #30/#33 and New Freezer #101/#102/#104/#105/#106 are double-deep (front/rear)
   function rackDepthOf(rackId) { return RACK_DEPTH[rackId] || 1; }
   function isDepthLevel(rackId, level) { return rackDepthOf(rackId) > 1; }
   // The suffix letters used for a rack's depth positions, front-to-back: e.g. ['a','b'] or ['a','b','c'].
@@ -222,8 +222,11 @@
     '13-B-9','13-B-10','13-B-11','13-B-12','13-B-13','13-B-14','13-B-15','13-B-16','13-B-17','13-B-18','13-C-1','13-C-2',
     '13-C-3','13-C-4','13-C-5','13-C-6','13-C-7','13-C-8','13-C-9','13-C-10','13-C-11','13-C-12','13-C-13','13-C-14',
     '13-C-15','13-C-16','13-C-17','13-C-18',
-    '14-A-1','14-A-2',
-    '14-A-3','14-A-4','14-A-5','14-A-6','14-B-1','14-B-2','14-B-3','14-B-4','14-B-5','14-B-6',
+    // Rack #14 (user, 2026-12-15): three bays of 2 pallets, left to right, double-deep
+    // (a = front, b = rear): bay 1 (1-2) level A only; bays 2-3 (3-6) levels A-B.
+    '14-A-1a','14-A-1b','14-A-2a','14-A-2b','14-A-3a','14-A-3b','14-A-4a','14-A-4b',
+    '14-A-5a','14-A-5b','14-A-6a','14-A-6b',
+    '14-B-3a','14-B-3b','14-B-4a','14-B-4b','14-B-5a','14-B-5b','14-B-6a','14-B-6b',
     // Rack #15 (user, 2026-12-15), nine bays of 2 pallets drawn right to left:
     // bays 1-2 (1-4) levels A-D; bays 3-8 (5-16) A-E; bay 9 (17-18) A-F.
     '15-A-1','15-A-2','15-A-3','15-A-4','15-A-5','15-A-6','15-A-7','15-A-8','15-A-9','15-A-10','15-A-11','15-A-12','15-A-13','15-A-14','15-A-15','15-A-16','15-A-17','15-A-18',
@@ -2011,8 +2014,10 @@
       return out;
     })();
     if (RUN_REVERSED.has(row.id)) groups = groups.map(g => g.slice().reverse()).reverse();
-    const stocked = pos => levels.some(l => layout.exists.has(l + '-' + pos) && cellItems(row.id, l + '-' + pos).length);
-    const depthAt = pos => levels.filter(l => layout.exists.has(l + '-' + pos)).length;
+    // A double-deep rack stores 'A-1a' / 'A-1b', so look at every depth suffix.
+    const sufs = depthSuffixes(row.id);
+    const stocked = pos => levels.some(l => sufs.some(s => layout.exists.has(l + '-' + pos + s) && cellItems(row.id, l + '-' + pos + s).length));
+    const depthAt = pos => levels.filter(l => sufs.some(s => layout.exists.has(l + '-' + pos + s))).length;
     const { filled, total } = rackFillStats(row);
 
     const beam = side => `<div style="position:absolute; ${vertical ? (side === 'a' ? 'left:0;' : 'right:0;') + ' top:0; bottom:0; width:7px;' : (side === 'a' ? 'top:0;' : 'bottom:0;') + ' left:0; right:0; height:7px;'} border-radius:2px; background:linear-gradient(${vertical ? '90deg' : '180deg'}, #EF8A3C 0%, #D9662A 55%, #A94A18 100%); box-shadow:inset 0 0 0 1px rgba(0,0,0,0.18);"></div>`;
