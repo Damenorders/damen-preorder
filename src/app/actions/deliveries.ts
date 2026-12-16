@@ -6,7 +6,7 @@
 import { revalidatePath } from "next/cache";
 import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { deliveries, users, type DeliveryStatus } from "@/db/schema";
+import { deliveries, type DeliveryStatus } from "@/db/schema";
 import { requireRole } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { resolveSupplier } from "@/lib/suppliers";
@@ -225,27 +225,19 @@ export async function getDelivery(id: number) {
  * All deliveries. Pending first (closest date at the top), then delivered
  * rows at the bottom — completed deliveries drop out of the way automatically.
  *
- * Visibility mirrors pickups: buyers don't see dispatch/owner-entered rows;
- * dispatch, owner and warehouse see every delivery. Warehouse is read-only:
- * it is gated into this listing and nothing else in this module.
+ * Visibility mirrors pickups: every role allowed in sees every delivery,
+ * whoever entered it. Warehouse is read-only: it is gated into this listing
+ * and nothing else in this module.
  */
 export async function listDeliveries() {
-  const user = await requireRole("buyer", "dispatch", "owner", "warehouse");
-  const rows = await db
-    .select({ delivery: deliveries, creatorRole: users.role })
+  await requireRole("buyer", "dispatch", "owner", "warehouse");
+  return db
+    .select()
     .from(deliveries)
-    .leftJoin(users, eq(deliveries.createdByUserId, users.id))
     .orderBy(
       // false (pending) sorts before true (delivered)
       sql`${deliveries.status} = 'delivered'`,
       asc(deliveries.deliveryDate),
       desc(deliveries.id),
     );
-  const visible =
-    user.role === "buyer"
-      ? rows.filter(
-          (r) => r.creatorRole !== "dispatch" && r.creatorRole !== "owner",
-        )
-      : rows;
-  return visible.map((r) => r.delivery);
 }
